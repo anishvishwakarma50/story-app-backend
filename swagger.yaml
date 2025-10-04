@@ -1,0 +1,170 @@
+openapi: 3.0.0
+info:
+  title: Story Game API
+  version: 1.0.0
+  description: Backend for the Node.js/Prisma Story Game application with JWT and Role-Based Access Control.
+servers:
+  - url: /api
+    description: Development Server (Relative Path)
+
+# --- SECURITY SCHEMES ---
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        name: { type: string }
+        role: { type: string, enum: [READER, WRITER, ADMIN] }
+        totalPoints: { type: integer }
+    LoginResponse:
+      type: object
+      properties:
+        token: { type: string }
+        user: { $ref: '#/components/schemas/User' }
+    StoryPublic:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        text: { type: string }
+        imageUrl: { type: string }
+        category: { type: string }
+        author: { type: object, properties: { name: { type: string } } }
+
+# --- ENDPOINTS ---
+paths:
+  # --- AUTH ROUTES ---
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string }
+                password: { type: string }
+                name: { type: string }
+      responses:
+        '201':
+          description: Successful registration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login and get JWT token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: Successful login
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+
+  # --- STORIES ROUTES ---
+  /stories:
+    get:
+      tags: [Stories]
+      summary: Get list of published stories
+      responses:
+        '200': { description: Success }
+    post:
+      tags: [Stories]
+      summary: Create a new story (Writer/Admin required)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                text: { type: string }
+                correctAnswers: { type: object, description: JSON map of word:answer }
+      responses:
+        '201': { description: Story created }
+        '403': { description: Forbidden }
+  /stories/{id}:
+    get:
+      tags: [Stories]
+      summary: Get single story content for playing (No correct answers)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Story data
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoryPublic' }
+    put:
+      tags: [Stories]
+      summary: Update story (Writer/Admin required)
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Story updated }, '403': { description: Forbidden } }
+
+  # --- PLAY ROUTES ---
+  /play/submit:
+    post:
+      tags: [Play]
+      summary: Submit user answers and get results/score
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                storyId: { type: string, format: uuid }
+                userAnswers: { type: object, description: JSON map of word:user_answer }
+      responses:
+        '200': { description: Score and details returned }
+
+  # --- LEADERBOARD ROUTES ---
+  /leaderboard:
+    get:
+      tags: [Leaderboard]
+      summary: Get the top users by total points
+      responses:
+        '200': { description: List of users }
+
+  # --- UPLOADS ROUTES ---
+  /uploads/image:
+    post:
+      tags: [Uploads]
+      summary: Upload an image (Returns URL)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses: { '200': { description: URL returned } }

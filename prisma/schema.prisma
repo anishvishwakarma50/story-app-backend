@@ -1,0 +1,61 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String
+  role          UserRole  @default(READER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  stories       Story[]   @relation("authorStories")
+  attempts      Attempt[]
+  totalPoints   Int       @default(0)
+}
+
+model Story {
+  id             String    @id @default(uuid())
+  title          String
+  text           String    // full story text
+  imageUrl       String?   // URL to cover image
+  correctAnswers Json      // JSONB mapping e.g. { "rabbit": "noun", "ran": "verb" }
+  category       String?
+  published      Boolean   @default(false)
+  authorId       String
+  author         User      @relation("authorStories", fields: [authorId], references: [id])
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  attempts       Attempt[]
+}
+
+model Attempt {
+  id          String   @id @default(uuid())
+  userId      String
+  storyId     String
+  userAnswers Json     // user's selections e.g. { "rabbit": "noun" }
+  score       Int
+  createdAt   DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id])
+  story Story @relation(fields: [storyId], references: [id])
+}
+
+enum UserRole {
+  READER
+  WRITER
+  ADMIN
+}
